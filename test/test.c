@@ -6,13 +6,13 @@
 #define MANUAL_COLOR ANSI_YELLOW
 
 void test_pass(const char *name) {
-  kprintf(PASS_COLOR "[PASS]" ANSI_RESET " %s\r\n", name);
+  kprintf(PASS_COLOR "[PASS]" ANSI_RESET " %s\n", name);
 }
 
 void test_manual(const char *name) {
-  kprintf(MANUAL_COLOR "[MANUAL]" ANSI_RESET " %s\r\n", name);
+  kprintf(MANUAL_COLOR "[MANUAL]" ANSI_RESET " %s\n", name);
 }
 
 void test_blank_line() {
-  uart_puts("\r\n");
+  uart_putchar('\n');
 }

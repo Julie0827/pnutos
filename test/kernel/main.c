@@ -43,7 +43,7 @@ void kernel_main(unsigned long hart_id, const void *dtb) {
 
   struct memory_size size = memory_get_formatted_size();
 
-  kprintf("RAM: %lu %s\r\n\r\n", (unsigned long)size.val, size.unit);
+  kprintf("RAM: %lu %s\n\n", (unsigned long)size.val, size.unit);
 
   banner_subtitle("Common");
 

@@ -100,11 +100,17 @@ void uart_handle_interrupt() {
   }
 }
 
-void uart_putchar(char c) {
+static void uart_putchar_raw(char c) {
   while ((UART_REG(UART_LSR) & UART_LSR_THRE) == 0) {
   }
 
   UART_REG(UART_THR) = c;
+}
+
+void uart_putchar(char c) {
+  if (c == '\n') uart_putchar_raw('\r');
+
+  uart_putchar_raw(c);
 }
 
 void uart_puts(const char *s) {

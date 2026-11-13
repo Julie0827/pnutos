@@ -22,7 +22,7 @@ static void repeat_char(char c, size_t count) {
 static void banner_border() {
   uart_putchar('+');
   repeat_char('-', BANNER_WIDTH - 2);
-  uart_puts("+\r\n");
+  uart_puts("+\n");
 }
 
 static void banner_box(const char *text, const char *color) {
@@ -36,7 +36,7 @@ static void banner_box(const char *text, const char *color) {
 
   uart_puts(color);
   banner_border();
-  kprintf("%*c%s%*c\r\n", -(int)left, '|', text, (int)right, '|');
+  kprintf("%*c%s%*c\n", -(int)left, '|', text, (int)right, '|');
   banner_border();
   uart_puts(ANSI_RESET);
 }
@@ -58,7 +58,7 @@ void banner_subtitle(const char *text) {
   repeat_char('=', left);
   kprintf("[ %s ]", text);
   repeat_char('=', right);
-  uart_puts(ANSI_RESET "\r\n");
+  uart_puts(ANSI_RESET "\n");
 }
 
 void banner_summary(const char *text) {

@@ -37,7 +37,7 @@ enum exception_code {
 
 #define CSR_LIST(X) X(sstatus) X(sepc) X(scause) X(stval)
 
-#define PRINT_REG(reg) kprintf("%-8s 0x%lx\r\n", #reg, frame->reg);
+#define PRINT_REG(reg) kprintf("%-8s 0x%lx\n", #reg, frame->reg);
 
 static void print_trap_frame(const struct trap_frame *frame) {
   banner_subtitle("GPRs");
@@ -124,7 +124,7 @@ static void handle_exception(struct trap_frame *frame, uint64_t code) {
       description = "Unknown exception";
   }
 
-  kprintf(ANSI_RED "Exception: %s" ANSI_RESET "\r\n", description);
+  kprintf(ANSI_RED "Exception: %s" ANSI_RESET "\n", description);
   print_trap_frame(frame);
 }
 

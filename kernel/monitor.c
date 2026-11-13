@@ -25,7 +25,7 @@ static void handle_command(char *line) {
   if (!argc) return;
 
   if (argc > ARGV_MAX) {
-    uart_puts("Too many arguments\r\n");
+    uart_puts("Too many arguments\n");
     return;
   }
 
@@ -35,7 +35,7 @@ static void handle_command(char *line) {
 static void handle_enter(char *line, size_t *len) {
   line[*len] = '\0';
 
-  uart_puts("\r\n");
+  uart_putchar('\n');
   handle_command(line);
 
   *len = 0;

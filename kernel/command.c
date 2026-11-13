@@ -35,22 +35,22 @@ static const struct command commands[] = {
 static const size_t command_count = sizeof(commands) / sizeof(commands[0]);
 
 static void print_command(const struct command *command, bool align) {
-  const char *format = align ? "%-10s%s\r\n" : "%s - %s\r\n";
+  const char *format = align ? "%-10s%s\n" : "%s - %s\n";
 
   kprintf(format, command->name, command->description);
 }
 
 static void print_usage(const struct command *command) {
-  kprintf("Usage: %s\r\n", command->usage);
+  kprintf("Usage: %s\n", command->usage);
 }
 
 static void print_command_not_found(const char *name) {
-  kprintf("Command not found: %s\r\n", name);
+  kprintf("Command not found: %s\n", name);
 }
 
 static void cmd_help(size_t argc, char **argv) {
   if (argc == 1) {
-    uart_puts("Available commands:\r\n");
+    uart_puts("Available commands:\n");
 
     for (size_t i = 0; i < command_count; i++) {
       print_command(&commands[i], true);
@@ -75,14 +75,14 @@ static void cmd_about(size_t argc, char **argv) {
   (void)argc;
   (void)argv;
 
-  uart_puts("PnutOS - The Tiny but Mighty OS\r\nArchitecture: RISC-V 64-bit\r\n");
+  uart_puts("PnutOS - The Tiny but Mighty OS\nArchitecture: RISC-V 64-bit\n");
 }
 
 static void cmd_clear(size_t argc, char **argv) {
   (void)argc;
   (void)argv;
 
-  uart_puts(ANSI_CLEAR_SCREEN ANSI_CURSOR_HOME "\r\n\r\n");
+  uart_puts(ANSI_CLEAR_SCREEN ANSI_CURSOR_HOME "\n\n");
 }
 
 static void cmd_echo(size_t argc, char **argv) {
@@ -92,7 +92,7 @@ static void cmd_echo(size_t argc, char **argv) {
     uart_puts(argv[i]);
   }
 
-  uart_puts("\r\n");
+  uart_putchar('\n');
 }
 
 static void cmd_mem(size_t argc, char **argv) {
@@ -106,7 +106,7 @@ static void cmd_halt(size_t argc, char **argv) {
   (void)argc;
   (void)argv;
 
-  uart_puts("System halted.\r\n");
+  uart_puts("System halted.\n");
 
   cpu_halt();
 }

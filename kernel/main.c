@@ -11,8 +11,8 @@
 void kernel_main(unsigned long hart_id, const void *dtb) {
   uart_init();
 
-  uart_puts("PnutOS\r\n");
-  uart_puts("The Tiny but Mighty OS\r\n");
+  uart_puts("PnutOS\n");
+  uart_puts("The Tiny but Mighty OS\n");
 
   struct dtb_info dtb_info = dtb_parse(dtb);
 

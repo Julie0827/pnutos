@@ -9,7 +9,7 @@
 
   kprintf(ANSI_RED "PANIC: ");
   vkprintf(fmt, args);
-  kprintf(ANSI_RESET "\r\n");
+  kprintf(ANSI_RESET "\n");
 
   va_end(args);
 
