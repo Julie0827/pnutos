@@ -1,4 +1,3 @@
-#include "diagnostics.h"
 #include "dtb.h"
 #include "interrupt.h"
 #include "memory.h"
@@ -9,6 +8,8 @@
 #include "uart.h"
 
 void kernel_main(unsigned long hart_id, const void *dtb) {
+  (void)hart_id;
+
   uart_init();
 
   uart_puts("PnutOS\n");
@@ -25,8 +26,6 @@ void kernel_main(unsigned long hart_id, const void *dtb) {
   plic_init();
   interrupt_enable_external();
   uart_enable_rx_interrupt();
-
-  diagnostics_print(hart_id);
 
   interrupt_enable();
 

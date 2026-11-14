@@ -2,8 +2,8 @@
 #include "kernel/banner.h"
 #include "kernel/dtb.h"
 #include "kernel/interrupt.h"
-#include "kernel/kprintf.h"
 #include "kernel/memory.h"
+#include "kernel/memory_info.h"
 #include "kernel/page.h"
 #include "kernel/plic.h"
 #include "kernel/timer.h"
@@ -41,9 +41,8 @@ void kernel_main(unsigned long hart_id, const void *dtb) {
 
   banner_title("PnutOS Test Suite");
 
-  struct memory_size size = memory_get_formatted_size();
-
-  kprintf("RAM: %lu %s\n\n", (unsigned long)size.val, size.unit);
+  memory_print_info();
+  uart_putchar('\n');
 
   banner_subtitle("Common");
 

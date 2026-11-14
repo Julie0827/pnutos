@@ -5,8 +5,6 @@
 #include "memory.h"
 #include "string.h"
 
-#include <stdint.h>
-
 extern char stack_top[];
 
 struct free_page {
@@ -33,8 +31,10 @@ static size_t page_index(void *ptr) {
 }
 
 void page_init() {
-  bitmap_addr = align_up_addr((uintptr_t)stack_top, PAGE_SIZE);
+  bitmap_addr = (uintptr_t)stack_top;
   bitmap = (uint8_t *)bitmap_addr;
+
+  KASSERT(bitmap_addr % PAGE_SIZE == 0);
 
   last_page_addr = align_down_addr((uintptr_t)memory_get_end(), PAGE_SIZE) - PAGE_SIZE;
 
@@ -99,4 +99,16 @@ void page_free(void *ptr) {
 
 size_t page_free_count() {
   return free_page_count;
+}
+
+uintptr_t page_get_bitmap_start() {
+  return bitmap_addr;
+}
+
+uintptr_t page_get_pool_start() {
+  return first_page_addr;
+}
+
+uintptr_t page_get_pool_end() {
+  return last_page_addr + PAGE_SIZE;
 }

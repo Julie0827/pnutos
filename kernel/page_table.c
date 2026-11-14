@@ -91,7 +91,8 @@ static pte_t *page_table_walk(page_table_t *root, uintptr_t vaddr, size_t level,
       created_ptes[created_count++] = pte;
     }
 
-    if (*pte & (PTE_R | PTE_W | PTE_X)) return NULL;
+    // no rollback needed because an existing leaf cannot follow a newly created table
+    if (*pte & PTE_LEAF_MASK) return NULL;
 
     table = (page_table_t *)ppn_to_paddr(pte_ppn(*pte));
   }

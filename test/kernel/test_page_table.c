@@ -1,12 +1,9 @@
 #include "kernel/kassert.h"
 #include "kernel/page_table.h"
 #include "test.h"
+#include "units.h"
 
 #define PAGE_TABLE_LEVEL_COUNT 3
-
-#define KIB ((size_t)1024)
-#define MIB (KIB * KIB)
-#define GIB (MIB * KIB)
 
 static const size_t LEVEL_PAGE_SIZES[] = {4 * KIB, 2 * MIB, GIB};
 

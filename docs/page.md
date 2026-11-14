@@ -14,7 +14,7 @@ The physical page allocator manages allocatable physical pages.
 
 ## Bitmap
 
-The bitmap tracks whether each physical page is free or allocated. Each physical page is represented by one bit in the bitmap.
+The bitmap tracks whether each allocatable physical page is free or allocated. Each allocatable physical page is represented by one bit in the bitmap.
 
 - `0` - allocated
 - `1` - free
@@ -62,12 +62,21 @@ Freed pages are returned to the free list. Invalid frees are detected, and the b
 #define PAGE_SIZE 4096
 
 void page_init();
+
 void *page_alloc();
 void page_free(void *ptr);
+
 size_t page_free_count();
+
+uintptr_t page_get_bitmap_start();
+uintptr_t page_get_pool_start();
+uintptr_t page_get_pool_end();
 ```
 
 - `page_init()` - initializes the physical page allocator
 - `page_alloc()` - allocates a physical page
 - `page_free()` - frees a physical page
 - `page_free_count()` - returns the number of free physical pages
+- `page_get_bitmap_start()` - returns the starting address of the bitmap
+- `page_get_pool_start()` - returns the starting address of the allocatable page pool
+- `page_get_pool_end()` - returns the exclusive end address of the allocatable page pool

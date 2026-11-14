@@ -2,7 +2,7 @@
 #include "ansi.h"
 #include "cpu.h"
 #include "kprintf.h"
-#include "memory.h"
+#include "memory_info.h"
 #include "parser.h"
 #include "string.h"
 #include "uart.h"
@@ -99,7 +99,7 @@ static void cmd_mem(size_t argc, char **argv) {
   (void)argc;
   (void)argv;
 
-  memory_print_info("");
+  memory_print_info();
 }
 
 static void cmd_halt(size_t argc, char **argv) {
