@@ -1,5 +1,6 @@
 #include "command.h"
 #include "ansi.h"
+#include "array.h"
 #include "cpu.h"
 #include "kprintf.h"
 #include "memory_info.h"
@@ -32,7 +33,7 @@ static const struct command commands[] = {
     {"halt", "Halt the system", "halt", 1, 1, cmd_halt},
 };
 
-static const size_t command_count = sizeof(commands) / sizeof(commands[0]);
+static const size_t command_count = ARRAY_SIZE(commands);
 
 static void print_command(const struct command *command, bool align) {
   const char *format = align ? "%-10s%s\n" : "%s - %s\n";

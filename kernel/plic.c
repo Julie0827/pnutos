@@ -1,23 +1,21 @@
 #include "plic.h"
 #include "uart.h"
 
-#include <stdint.h>
+#define PLIC_PRIORITY(id) (plic_base + 4 * (id))
 
-#define PLIC_BASE 0x0C000000UL
-
-#define PLIC_PRIORITY(id) (PLIC_BASE + 4 * (id))
-
-#define PLIC_ENABLE(context, id) (PLIC_BASE + 0x2000 + 0x80 * (context) + 4 * ((id) / 32))
+#define PLIC_ENABLE(context, id) (plic_base + 0x2000 + 0x80 * (context) + 4 * ((id) / 32))
 #define PLIC_ENABLE_BIT(id) (1U << ((id) % 32))
 
-#define PLIC_THRESHOLD(context) (PLIC_BASE + 0x200000 + 0x1000 * (context))
+#define PLIC_THRESHOLD(context) (plic_base + 0x200000 + 0x1000 * (context))
 
-#define PLIC_CLAIM(context) (PLIC_BASE + 0x200004 + 0x1000 * (context))
+#define PLIC_CLAIM(context) (plic_base + 0x200004 + 0x1000 * (context))
 #define PLIC_COMPLETE(context) PLIC_CLAIM(context)
 
 #define PLIC_HART0_S 1
 
 #define UART_IRQ 10
+
+static uintptr_t plic_base;
 
 static uint32_t plic_read(uintptr_t addr) {
   return *(volatile uint32_t *)addr;
@@ -44,7 +42,9 @@ static void plic_set_threshold(uint32_t context, uint32_t threshold) {
   plic_write(PLIC_THRESHOLD(context), threshold);
 }
 
-void plic_init() {
+void plic_init(uintptr_t base) {
+  plic_base = base;
+
   plic_set_threshold(PLIC_HART0_S, 0);
   plic_set_priority(UART_IRQ, 1);
   plic_enable(PLIC_HART0_S, UART_IRQ);

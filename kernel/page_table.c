@@ -1,5 +1,6 @@
 #include "page_table.h"
 #include "kassert.h"
+#include "vm.h"
 
 #define PAGE_TABLE_LEVEL_COUNT 3
 #define PAGE_TABLE_NON_ROOT_LEVEL_COUNT (PAGE_TABLE_LEVEL_COUNT - 1)
@@ -22,6 +23,14 @@ struct page_table_link {
   size_t pte_index;
 };
 
+uint64_t paddr_to_ppn(uintptr_t paddr) {
+  return paddr >> PAGE_OFFSET_BIT_COUNT;
+}
+
+uintptr_t ppn_to_paddr(uint64_t ppn) {
+  return ppn << PAGE_OFFSET_BIT_COUNT;
+}
+
 page_table_t *page_table_alloc() {
   return page_alloc();
 }
@@ -34,20 +43,16 @@ static size_t level_page_size(size_t level) {
   return (size_t)1 << (PAGE_OFFSET_BIT_COUNT + VPN_PART_BIT_COUNT * level);
 }
 
-static uintptr_t ppn_to_paddr(uint64_t ppn) {
-  return ppn << PAGE_OFFSET_BIT_COUNT;
-}
-
-static uint64_t paddr_to_ppn(uintptr_t paddr) {
-  return paddr >> PAGE_OFFSET_BIT_COUNT;
+static pte_t make_pte(uint64_t ppn, pte_t flags) {
+  return (ppn << PTE_PPN_SHIFT) | flags;
 }
 
 static uint64_t pte_ppn(pte_t pte) {
   return (pte >> PTE_PPN_SHIFT) & PTE_PPN_MASK;
 }
 
-static pte_t make_pte(uint64_t ppn, pte_t flags) {
-  return (ppn << PTE_PPN_SHIFT) | flags;
+static page_table_t *pte_table(pte_t pte) {
+  return (page_table_t *)paddr_to_vaddr(ppn_to_paddr(pte_ppn(pte)));
 }
 
 static page_table_t *page_table_create_intermediate(pte_t *pte) {
@@ -55,7 +60,7 @@ static page_table_t *page_table_create_intermediate(pte_t *pte) {
 
   if (!table) return NULL;
 
-  *pte = make_pte(paddr_to_ppn((uintptr_t)table), PTE_V);
+  *pte = make_pte(paddr_to_ppn(vaddr_to_paddr((uintptr_t)table)), PTE_V);
 
   return table;
 }
@@ -63,7 +68,7 @@ static page_table_t *page_table_create_intermediate(pte_t *pte) {
 static void page_table_rollback(pte_t **ptes, size_t count) {
   while (count > 0) {
     pte_t *pte = ptes[--count];
-    page_table_t *table = (page_table_t *)ppn_to_paddr(pte_ppn(*pte));
+    page_table_t *table = pte_table(*pte);
 
     *pte = 0;
     page_free(table);
@@ -94,7 +99,7 @@ static pte_t *page_table_walk(page_table_t *root, uintptr_t vaddr, size_t level,
     // no rollback needed because an existing leaf cannot follow a newly created table
     if (*pte & PTE_LEAF_MASK) return NULL;
 
-    table = (page_table_t *)ppn_to_paddr(pte_ppn(*pte));
+    table = pte_table(*pte);
   }
 
   return &(*table)[vpn_part(vaddr, level)];
@@ -118,7 +123,7 @@ static pte_t *page_table_find_leaf(page_table_t *root, uintptr_t vaddr, size_t *
 
     if (l == 0) return NULL;
 
-    page_table_t *child = (page_table_t *)ppn_to_paddr(pte_ppn(*pte));
+    page_table_t *child = pte_table(*pte);
 
     if (links) {
       links[l - 1] = (struct page_table_link){
@@ -235,7 +240,7 @@ static bool page_table_unmap_subtree(page_table_t *table, uintptr_t vaddr, size_
 
     KASSERT(level > 0);
 
-    page_table_t *child = (page_table_t *)ppn_to_paddr(pte_ppn(*pte));
+    page_table_t *child = pte_table(*pte);
 
     uintptr_t region_start = first_region_start + (i - first) * page_size;
     uintptr_t region_last = region_start + page_size - 1;
@@ -306,7 +311,7 @@ static void page_table_free_subtree(page_table_t *table, size_t level) {
       if (!(*pte & PTE_V)) continue;
       if (*pte & PTE_LEAF_MASK) continue;
 
-      page_table_free_subtree((page_table_t *)ppn_to_paddr(pte_ppn(*pte)), level - 1);
+      page_table_free_subtree(pte_table(*pte), level - 1);
     }
   }
 

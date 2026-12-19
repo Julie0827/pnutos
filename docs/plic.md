@@ -21,7 +21,7 @@ The interrupt ID is used to dispatch the interrupt to the appropriate device han
 ## Software Interface
 
 ```c
-void plic_init();
+void plic_init(uintptr_t base);
 void plic_handle_interrupt();
 ```
 

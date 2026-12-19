@@ -32,30 +32,30 @@ static size_t get_pad_len(size_t width, size_t len) {
   return width > len ? width - len : 0;
 }
 
-static void kprint_padding(size_t len) {
+static void kprint_padding(size_t len, char c) {
   for (size_t i = 0; i < len; i++) {
-    uart_putchar(' ');
+    uart_putchar(c);
   }
 }
 
 static void kprint_char(char c, size_t width, bool align_left) {
   size_t pad_len = get_pad_len(width, 1);
 
-  if (!align_left) kprint_padding(pad_len);
+  if (!align_left) kprint_padding(pad_len, ' ');
 
   uart_putchar(c);
 
-  if (align_left) kprint_padding(pad_len);
+  if (align_left) kprint_padding(pad_len, ' ');
 }
 
 static void kprint_string(const char *s, size_t width, bool align_left) {
   size_t pad_len = get_pad_len(width, strlen(s));
 
-  if (!align_left) kprint_padding(pad_len);
+  if (!align_left) kprint_padding(pad_len, ' ');
 
   uart_puts(s);
 
-  if (align_left) kprint_padding(pad_len);
+  if (align_left) kprint_padding(pad_len, ' ');
 }
 
 static size_t get_num_len(unsigned long val, unsigned int base) {
@@ -75,29 +75,31 @@ static void kprint_udec_val(unsigned long val) {
   uart_putchar('0' + val % 10);
 }
 
-static void kprint_udec(unsigned long val, size_t width, bool align_left) {
+static void kprint_udec(unsigned long val, size_t width, bool align_left, bool zero_pad) {
   size_t pad_len = get_pad_len(width, get_num_len(val, 10));
 
-  if (!align_left) kprint_padding(pad_len);
+  if (!align_left) kprint_padding(pad_len, zero_pad ? '0' : ' ');
 
   kprint_udec_val(val);
 
-  if (align_left) kprint_padding(pad_len);
+  if (align_left) kprint_padding(pad_len, ' ');
 }
 
-static void kprint_dec(long val, size_t width, bool align_left) {
+static void kprint_dec(long val, size_t width, bool align_left, bool zero_pad) {
   bool neg = val < 0;
   unsigned long mag = neg ? 0UL - (unsigned long)val : (unsigned long)val;
 
   size_t pad_len = get_pad_len(width, get_num_len(mag, 10) + neg);
 
-  if (!align_left) kprint_padding(pad_len);
+  if (!align_left && !zero_pad) kprint_padding(pad_len, ' ');
 
   if (neg) uart_putchar('-');
 
+  if (zero_pad) kprint_padding(pad_len, '0');
+
   kprint_udec_val(mag);
 
-  if (align_left) kprint_padding(pad_len);
+  if (align_left) kprint_padding(pad_len, ' ');
 }
 
 static void kprint_hex_val(unsigned long val) {
@@ -108,26 +110,29 @@ static void kprint_hex_val(unsigned long val) {
   uart_putchar(d < 10 ? '0' + d : 'a' + d - 10);
 }
 
-static void kprint_hex(unsigned long val, size_t width, bool align_left) {
+static void kprint_hex(unsigned long val, size_t width, bool align_left, bool zero_pad) {
   size_t pad_len = get_pad_len(width, get_num_len(val, 16));
 
-  if (!align_left) kprint_padding(pad_len);
+  if (!align_left) kprint_padding(pad_len, zero_pad ? '0' : ' ');
 
   kprint_hex_val(val);
 
-  if (align_left) kprint_padding(pad_len);
+  if (align_left) kprint_padding(pad_len, ' ');
 }
 
-static void kprint_ptr(void *ptr, size_t width, bool align_left) {
+static void kprint_ptr(void *ptr, size_t width, bool align_left, bool zero_pad) {
   uintptr_t val = (uintptr_t)ptr;
   size_t pad_len = get_pad_len(width, get_num_len(val, 16) + 2);
 
-  if (!align_left) kprint_padding(pad_len);
+  if (!align_left && !zero_pad) kprint_padding(pad_len, ' ');
 
   uart_puts("0x");
+
+  if (zero_pad) kprint_padding(pad_len, '0');
+
   kprint_hex_val(val);
 
-  if (align_left) kprint_padding(pad_len);
+  if (align_left) kprint_padding(pad_len, ' ');
 }
 
 static void kprint_range(const char *start, const char *end) {
@@ -150,11 +155,22 @@ void vkprintf(const char *fmt, va_list args) {
       break;
     }
 
-    bool align_left = *fmt == '-';
+    bool align_left = false;
+    bool zero_pad = false;
 
-    if (align_left) fmt++;
+    while (*fmt == '-' || *fmt == '0') {
+      if (*fmt++ == '-') align_left = true;
+      else zero_pad = true;
+    }
 
     size_t width = parse_width(&fmt, &args, &align_left);
+
+    if (align_left) zero_pad = false;
+
+    if (!*fmt) {
+      kprint_range(fmt_start, fmt);
+      break;
+    }
 
     switch (*fmt++) {
       case 'c':
@@ -166,19 +182,19 @@ void vkprintf(const char *fmt, va_list args) {
         break;
 
       case 'd':
-        kprint_dec(va_arg(args, int), width, align_left);
+        kprint_dec(va_arg(args, int), width, align_left, zero_pad);
         break;
 
       case 'u':
-        kprint_udec(va_arg(args, unsigned int), width, align_left);
+        kprint_udec(va_arg(args, unsigned int), width, align_left, zero_pad);
         break;
 
       case 'x':
-        kprint_hex(va_arg(args, unsigned int), width, align_left);
+        kprint_hex(va_arg(args, unsigned int), width, align_left, zero_pad);
         break;
 
       case 'p':
-        kprint_ptr(va_arg(args, void *), width, align_left);
+        kprint_ptr(va_arg(args, void *), width, align_left, zero_pad);
         break;
 
       case '%':
@@ -194,15 +210,15 @@ void vkprintf(const char *fmt, va_list args) {
 
         switch (*fmt++) {
           case 'd':
-            kprint_dec(va_arg(args, long), width, align_left);
+            kprint_dec(va_arg(args, long), width, align_left, zero_pad);
             break;
 
           case 'u':
-            kprint_udec(va_arg(args, unsigned long), width, align_left);
+            kprint_udec(va_arg(args, unsigned long), width, align_left, zero_pad);
             break;
 
           case 'x':
-            kprint_hex(va_arg(args, unsigned long), width, align_left);
+            kprint_hex(va_arg(args, unsigned long), width, align_left, zero_pad);
             break;
 
           default:

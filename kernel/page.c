@@ -2,10 +2,10 @@
 #include "align.h"
 #include "bitmap.h"
 #include "kassert.h"
+#include "linker.h"
 #include "memory.h"
 #include "string.h"
-
-extern char stack_top[];
+#include "vm.h"
 
 struct free_page {
   struct free_page *next;
@@ -97,18 +97,38 @@ void page_free(void *ptr) {
   bitmap_set(bitmap, page_index(page));
 }
 
-size_t page_free_count() {
-  return free_page_count;
+void page_rebase() {
+  struct free_page *page = free_list;
+
+  while (page) {
+    struct free_page *next = page->next;
+
+    if (next) page->next = (struct free_page *)paddr_to_vaddr((uintptr_t)next);
+
+    page = next;
+  }
+
+  if (free_list) free_list = (struct free_page *)paddr_to_vaddr((uintptr_t)free_list);
+
+  bitmap_addr = paddr_to_vaddr(bitmap_addr);
+  first_page_addr = paddr_to_vaddr(first_page_addr);
+  last_page_addr = paddr_to_vaddr(last_page_addr);
+
+  bitmap = (uint8_t *)bitmap_addr;
 }
 
 uintptr_t page_get_bitmap_start() {
-  return bitmap_addr;
+  return vaddr_to_paddr(bitmap_addr);
 }
 
 uintptr_t page_get_pool_start() {
-  return first_page_addr;
+  return vaddr_to_paddr(first_page_addr);
 }
 
 uintptr_t page_get_pool_end() {
-  return last_page_addr + PAGE_SIZE;
+  return vaddr_to_paddr(last_page_addr + PAGE_SIZE);
+}
+
+size_t page_free_count() {
+  return free_page_count;
 }

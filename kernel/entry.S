@@ -1,9 +1,8 @@
-.section .text
+.section .machine.text, "ax", @progbits
 .global _start
-.extern supervisor_trap_entry
 
 _start:
-    la sp, stack_top
+    la sp, machine_stack_top
 
     call set_mpp_supervisor
     call setup_pmp
@@ -11,7 +10,9 @@ _start:
     call setup_traps
     call setup_timer_access
 
-    la t0, supervisor_entry
+    la sp, stack_top_phys
+
+    la t0, supervisor_entry_phys
     csrw mepc, t0
 
     mret
@@ -72,21 +73,20 @@ setup_timer_access:
 
     ret
 
-supervisor_entry:
-    csrw sscratch, zero
-
-    la t0, supervisor_trap_entry
-    csrw stvec, t0
-
-    call kernel_main
-
-1:
-    wfi
-    j 1b
-
 .align 2
 machine_trap_entry:
     # TODO: Handle traps in M-mode
 
 1:
     j 1b
+
+.section .text
+.global supervisor_entry
+
+supervisor_entry:
+    csrw sscratch, zero
+
+    la t0, supervisor_trap_entry
+    csrw stvec, t0
+
+    j kernel_early_init

@@ -1,10 +1,15 @@
 # Memory
 
-The RAM base address and size are discovered from the DTB during boot. Kernel, guard page, and stack boundaries are defined by linker symbols. The physical page allocator determines its bitmap and page pool boundaries during initialization.
+The RAM base address and size are discovered from the DTB during boot. The linker script defines the boundaries of the machine-mode region, kernel image, guard page, and stack, and exposes them as linker symbols. The physical page allocator determines its bitmap and page pool boundaries during initialization.
 
 ## Memory Regions
 
+### Physical Memory
+
 - RAM
+- Machine-mode region
+  - `.machine.text` section
+  - `.machine.stack` section
 - Kernel image
   - `.text` section
   - `.rodata` section
@@ -14,7 +19,19 @@ The RAM base address and size are discovered from the DTB during boot. Kernel, g
 - Stack
 - Physical page allocator
   - Bitmap
-  - Allocatable page pool
+  - Page pool
+
+### Virtual Memory
+
+- Kernel image
+  - `.text` section
+  - `.rodata` section
+  - `.data` section
+  - `.bss` section
+- Stack
+- Physical page allocator
+  - Bitmap
+  - Page pool
 
 ## Software Interface
 
@@ -29,7 +46,7 @@ uint64_t memory_get_end();
 
 - `memory_init()` - initializes the RAM information
 - `memory_get_base()` - returns the base address of RAM
-- `memory_get_end()` - returns the end address of RAM
+- `memory_get_end()` - returns the exclusive end address of RAM
 
 ### `memory_info.h`
 
@@ -37,22 +54,36 @@ uint64_t memory_get_end();
 void memory_print_info();
 ```
 
-- `memory_print_info()` - prints memory region ranges and sizes
+- `memory_print_info()` - prints physical and virtual memory region ranges and sizes
 
 ## Output
 
 Example:
 
 ```text
-ram:        0x80000000 - 0x88000000 (   128 MiB)
-kernel:     0x80000000 - 0x80007000 (    28 KiB)
-  .text:    0x80000000 - 0x80005000 (    20 KiB)
-  .rodata:  0x80005000 - 0x80006000 (     4 KiB)
-  .data:    0x80006000 - 0x80006000 (     0 KiB)
-  .bss:     0x80006000 - 0x80007000 (     4 KiB)
-guard:      0x80007000 - 0x80008000 (     4 KiB)
-stack:      0x80008000 - 0x8000c000 (    16 KiB)
-page alloc: 0x8000c000 - 0x88000000 (131024 KiB)
-  bitmap:   0x8000c000 - 0x8000d000 (     4 KiB)
-  pages:    0x8000d000 - 0x88000000 (131020 KiB)
+==========================[ Physical Memory ]==========================
+ram:              0x0000000080000000 - 0x0000000088000000 (   128 MiB)
+machine:          0x0000000080000000 - 0x0000000080002000 (     8 KiB)
+  .machine.text:  0x0000000080000000 - 0x0000000080001000 (     4 KiB)
+  .machine.stack: 0x0000000080001000 - 0x0000000080002000 (     4 KiB)
+kernel:           0x0000000080002000 - 0x000000008000a000 (    32 KiB)
+  .text:          0x0000000080002000 - 0x0000000080008000 (    24 KiB)
+  .rodata:        0x0000000080008000 - 0x0000000080009000 (     4 KiB)
+  .data:          0x0000000080009000 - 0x0000000080009000 (     0 KiB)
+  .bss:           0x0000000080009000 - 0x000000008000a000 (     4 KiB)
+guard:            0x000000008000a000 - 0x000000008000b000 (     4 KiB)
+stack:            0x000000008000b000 - 0x000000008000f000 (    16 KiB)
+page allocator:   0x000000008000f000 - 0x0000000088000000 (131012 KiB)
+  bitmap:         0x000000008000f000 - 0x0000000080010000 (     4 KiB)
+  page pool:      0x0000000080010000 - 0x0000000088000000 (131008 KiB)
+==========================[ Virtual Memory ]===========================
+kernel:           0xffffffc000000000 - 0xffffffc000008000 (    32 KiB)
+  .text:          0xffffffc000000000 - 0xffffffc000006000 (    24 KiB)
+  .rodata:        0xffffffc000006000 - 0xffffffc000007000 (     4 KiB)
+  .data:          0xffffffc000007000 - 0xffffffc000007000 (     0 KiB)
+  .bss:           0xffffffc000007000 - 0xffffffc000008000 (     4 KiB)
+stack:            0xffffffc000009000 - 0xffffffc00000d000 (    16 KiB)
+page allocator:   0xffffffc00000d000 - 0xffffffc007ffe000 (131012 KiB)
+  bitmap:         0xffffffc00000d000 - 0xffffffc00000e000 (     4 KiB)
+  page pool:      0xffffffc00000e000 - 0xffffffc007ffe000 (131008 KiB)
 ```

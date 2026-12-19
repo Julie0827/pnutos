@@ -1,50 +1,15 @@
 #include "config.h"
 #include "kernel/banner.h"
-#include "kernel/dtb.h"
-#include "kernel/interrupt.h"
-#include "kernel/memory.h"
+#include "kernel/finisher.h"
 #include "kernel/memory_info.h"
-#include "kernel/page.h"
-#include "kernel/plic.h"
-#include "kernel/timer.h"
-#include "kernel/uart.h"
 #include "test.h"
 
-#include <stdint.h>
-
-#define QEMU_TEST_ADDR 0x100000UL
-#define QEMU_EXIT_SUCCESS 0x5555
-
-void qemu_exit() {
-  *(volatile uint32_t *)QEMU_TEST_ADDR = QEMU_EXIT_SUCCESS;
-
-  while (1) {
-  }
-}
-
-void kernel_main(unsigned long hart_id, const void *dtb) {
-  (void)hart_id;
-
-  uart_init();
-
-  struct dtb_info dtb_info = dtb_parse(dtb);
-
-  memory_init(dtb_info.memory.base, dtb_info.memory.size);
-  page_init();
-
-  timer_init(dtb_info.timebase_frequency);
-  interrupt_enable_timer();
-
-  plic_init();
-  interrupt_enable_external();
-  uart_enable_rx_interrupt();
-
+[[noreturn]] void kernel_main() {
   banner_title("PnutOS Test Suite");
 
   memory_print_info();
-  uart_putchar('\n');
 
-  banner_subtitle("Common");
+  banner_section("Common");
 
 #if TEST_ALL || TEST_ALIGN
   test_align();
@@ -56,14 +21,14 @@ void kernel_main(unsigned long hart_id, const void *dtb) {
   test_pass("bitmap");
 #endif
 
-  banner_subtitle("Libc");
+  banner_section("Libc");
 
 #if TEST_ALL || TEST_STRING
   test_string();
   test_pass("string");
 #endif
 
-  banner_subtitle("Kernel");
+  banner_section("Kernel");
 
 #if (TEST_ALL || TEST_KPRINTF_MANUAL) && !TEST_DISABLE_MANUAL
   test_manual("kprintf");
@@ -86,9 +51,7 @@ void kernel_main(unsigned long hart_id, const void *dtb) {
 #endif
 
 #if TEST_ALL || TEST_TIMER
-  interrupt_enable();
   test_timer();
-  interrupt_disable();
   test_pass("timer");
 #endif
 
@@ -97,7 +60,7 @@ void kernel_main(unsigned long hart_id, const void *dtb) {
   test_pass("page table");
 #endif
 
-  banner_summary("All tests passed!");
+  banner_success("All tests passed!");
 
-  qemu_exit();
+  finisher_exit();
 }

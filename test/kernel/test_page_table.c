@@ -1,3 +1,4 @@
+#include "array.h"
 #include "kernel/kassert.h"
 #include "kernel/page_table.h"
 #include "test.h"
@@ -7,7 +8,7 @@
 
 static const size_t LEVEL_PAGE_SIZES[] = {4 * KIB, 2 * MIB, GIB};
 
-static_assert(sizeof(LEVEL_PAGE_SIZES) / sizeof(LEVEL_PAGE_SIZES[0]) == PAGE_TABLE_LEVEL_COUNT);
+static_assert(ARRAY_SIZE(LEVEL_PAGE_SIZES) == PAGE_TABLE_LEVEL_COUNT);
 
 #define VADDR ((uintptr_t)0x40000000)
 #define PADDR ((uintptr_t)0x80000000)

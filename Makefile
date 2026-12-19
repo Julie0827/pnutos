@@ -26,6 +26,7 @@ QEMUFLAGS := -machine virt \
 	-nographic
 
 ifeq ($(DEBUG),1)
+CFLAGS += -g
 QEMUFLAGS += -S -gdb tcp::1234
 endif
 

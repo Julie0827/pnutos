@@ -5,6 +5,7 @@
 
 // All functions require alignment to be a nonzero power of two.
 
+bool align_up_addr_overflows(uintptr_t addr, uintptr_t alignment);
 uintptr_t align_up_addr(uintptr_t addr, uintptr_t alignment);
 uintptr_t align_down_addr(uintptr_t addr, uintptr_t alignment);
 

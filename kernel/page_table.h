@@ -19,6 +19,9 @@ typedef uint64_t pte_t;
 
 typedef pte_t page_table_t[PAGE_TABLE_ENTRY_COUNT];
 
+uint64_t paddr_to_ppn(uintptr_t paddr);
+uintptr_t ppn_to_paddr(uint64_t ppn);
+
 page_table_t *page_table_alloc();
 
 bool page_table_map(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, size_t level,

@@ -1,5 +1,9 @@
 #include "align.h"
 
+bool align_up_addr_overflows(uintptr_t addr, uintptr_t alignment) {
+  return addr > UINTPTR_MAX - alignment + 1;
+}
+
 uintptr_t align_up_addr(uintptr_t addr, uintptr_t alignment) {
   return (addr + alignment - 1) & ~(alignment - 1);
 }

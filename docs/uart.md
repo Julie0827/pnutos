@@ -38,7 +38,8 @@ UART output is handled using polling. `uart_putchar()` waits until the transmit 
 ## Software Interface
 
 ```c
-void uart_init();
+void uart_init(uintptr_t base);
+void uart_set_base(uintptr_t base);
 void uart_enable_rx_interrupt();
 void uart_handle_interrupt();
 
@@ -48,6 +49,7 @@ char uart_getchar();
 ```
 
 - `uart_init()` - initializes the UART
+- `uart_set_base()` - sets the UART base address
 - `uart_enable_rx_interrupt()` - enables receive interrupts
 - `uart_handle_interrupt()` - handles UART interrupts
 - `uart_putchar()` - writes a character

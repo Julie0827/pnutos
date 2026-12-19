@@ -92,6 +92,9 @@ typedef pte_t page_table_t[PAGE_TABLE_ENTRY_COUNT];
 ### Functions
 
 ```c
+uint64_t paddr_to_ppn(uintptr_t paddr);
+uintptr_t ppn_to_paddr(uint64_t ppn);
+
 page_table_t *page_table_alloc();
 
 bool page_table_map(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, size_t level,
@@ -107,6 +110,8 @@ bool page_table_translate(page_table_t *root, uintptr_t vaddr, uintptr_t *paddr)
 void page_table_free(page_table_t *root);
 ```
 
+- `paddr_to_ppn()` - converts a physical address to its corresponding physical page number
+- `ppn_to_paddr()` - converts a physical page number to its corresponding physical page base address
 - `page_table_alloc()` - allocates a zero-initialized page table
 - `page_table_map()` - maps a virtual page to a physical page at the specified level with the specified flags; automatically sets the valid bit
 - `page_table_map_range()` - maps a range of virtual pages to physical pages at the specified level with the specified flags; automatically sets the valid bit for each mapping; either maps the entire range or leaves all mappings unchanged

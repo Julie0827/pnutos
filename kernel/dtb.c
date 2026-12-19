@@ -1,5 +1,5 @@
 #include "dtb.h"
-#include "panic.h"
+#include "cpu.h"
 #include "string.h"
 
 #include <stddef.h>
@@ -14,8 +14,17 @@
 
 #define DTB_MAX_TRACKED_DEPTH 16
 
+#define DTB_DEFAULT_ADDRESS_CELLS 2
+#define DTB_DEFAULT_SIZE_CELLS 1
+
 struct dtb_node {
   const char *name;
+
+  const char *device_type;
+  const char *compatible;
+  uint32_t compatible_len;
+  const uint8_t *reg;
+
   uint32_t address_cells;
   uint32_t size_cells;
 };
@@ -79,7 +88,10 @@ static const uint8_t *handle_begin_node(const uint8_t *ptr, struct dtb_state *st
 
   if (*name) state->depth++;
 
-  if (state->depth < DTB_MAX_TRACKED_DEPTH) state->nodes[state->depth].name = name;
+  if (state->depth < DTB_MAX_TRACKED_DEPTH)
+    state->nodes[state->depth] = (struct dtb_node){.name = name,
+                                                   .address_cells = DTB_DEFAULT_ADDRESS_CELLS,
+                                                   .size_cells = DTB_DEFAULT_SIZE_CELLS};
 
   while (*ptr++) {
   }
@@ -87,18 +99,40 @@ static const uint8_t *handle_begin_node(const uint8_t *ptr, struct dtb_state *st
   return align4(ptr);
 }
 
-static bool is_memory_node(const char *name) {
-  const char *expected = "memory";
+static bool is_memory_node(const struct dtb_node *node) {
+  return node->device_type && !strcmp(node->device_type, "memory");
+}
 
-  while (*expected) {
-    if (*name++ != *expected++) return false;
+static bool has_compatible(const struct dtb_node *node, const char *expected) {
+  if (!node->compatible) return false;
+
+  size_t offset = 0;
+
+  while (offset < node->compatible_len) {
+    const char *val = node->compatible + offset;
+
+    if (!strcmp(val, expected)) return true;
+
+    offset += strlen(val) + 1;
   }
 
-  return !*name || *name == '@';
+  return false;
+}
+
+static bool is_uart_node(const struct dtb_node *node) {
+  return has_compatible(node, "ns16550a");
+}
+
+static bool is_plic_node(const struct dtb_node *node) {
+  return has_compatible(node, "sifive,plic-1.0.0") || has_compatible(node, "riscv,plic0");
+}
+
+static bool is_finisher_node(const struct dtb_node *node) {
+  return has_compatible(node, "sifive,test1") || has_compatible(node, "sifive,test0");
 }
 
 static uint64_t read_cells(const uint8_t *ptr, uint32_t cells) {
-  if (cells > 2) panic("DTB value exceeds 64 bits");
+  if (cells > 2) cpu_halt();
 
   uint64_t val = 0;
 
@@ -108,6 +142,33 @@ static uint64_t read_cells(const uint8_t *ptr, uint32_t cells) {
   }
 
   return val;
+}
+
+static void read_region(const struct dtb_node *node, const struct dtb_node *parent,
+                        struct dtb_region *region) {
+  if (!node->reg) cpu_halt();
+
+  region->base = read_cells(node->reg, parent->address_cells);
+  region->size = read_cells(node->reg + parent->address_cells * 4, parent->size_cells);
+}
+
+static void handle_end_node(struct dtb_state *state, struct dtb_info *info) {
+  if (!state->depth) return;
+
+  if (state->depth >= DTB_MAX_TRACKED_DEPTH) {
+    state->depth--;
+    return;
+  }
+
+  const struct dtb_node *node = &state->nodes[state->depth];
+  const struct dtb_node *parent = &state->nodes[state->depth - 1];
+
+  if (is_memory_node(node)) read_region(node, parent, &info->memory);
+  else if (is_uart_node(node)) read_region(node, parent, &info->uart);
+  else if (is_plic_node(node)) read_region(node, parent, &info->plic);
+  else if (is_finisher_node(node)) read_region(node, parent, &info->finisher);
+
+  state->depth--;
 }
 
 static const uint8_t *handle_prop(const uint8_t *ptr, const uint8_t *strings,
@@ -128,20 +189,19 @@ static const uint8_t *handle_prop(const uint8_t *ptr, const uint8_t *strings,
 
   if (!strcmp(name, "#address-cells")) node->address_cells = read_be32(ptr);
   else if (!strcmp(name, "#size-cells")) node->size_cells = read_be32(ptr);
-  else if (depth > 0 && is_memory_node(node->name) && !strcmp(name, "reg")) {
-    const struct dtb_node *parent = &state->nodes[depth - 1];
-
-    info->memory.base = read_cells(ptr, parent->address_cells);
-    info->memory.size = read_cells(ptr + parent->address_cells * 4, parent->size_cells);
-  } else if (!strcmp(node->name, "cpus") && !strcmp(name, "timebase-frequency")) {
+  else if (!strcmp(name, "device_type")) node->device_type = (const char *)ptr;
+  else if (!strcmp(name, "compatible")) {
+    node->compatible = (const char *)ptr;
+    node->compatible_len = len;
+  } else if (!strcmp(name, "reg")) node->reg = ptr;
+  else if (!strcmp(node->name, "cpus") && !strcmp(name, "timebase-frequency"))
     info->timebase_frequency = read_be32(ptr);
-  }
 
   return next;
 }
 
 struct dtb_info dtb_parse(const void *dtb) {
-  if (!dtb_is_valid(dtb)) panic("Invalid DTB");
+  if (!dtb_is_valid(dtb)) cpu_halt();
 
   const uint8_t *ptr = dtb_get_struct(dtb);
   const uint8_t *end = ptr + dtb_get_struct_size(dtb);
@@ -157,7 +217,7 @@ struct dtb_info dtb_parse(const void *dtb) {
         break;
 
       case FDT_END_NODE:
-        if (state.depth > 0) state.depth--;
+        handle_end_node(&state, &info);
         break;
 
       case FDT_PROP:
@@ -171,9 +231,9 @@ struct dtb_info dtb_parse(const void *dtb) {
         return info;
 
       default:
-        panic("Unknown DTB token");
+        cpu_halt();
     }
   }
 
-  panic("Missing FDT_END");
+  cpu_halt();
 }

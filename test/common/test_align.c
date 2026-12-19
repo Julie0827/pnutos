@@ -2,6 +2,20 @@
 #include "kernel/kassert.h"
 #include "test.h"
 
+static void test_align_up_addr_overflows() {
+  KASSERT(!align_up_addr_overflows(0, 4096));
+  KASSERT(!align_up_addr_overflows(4096, 4096));
+  KASSERT(!align_up_addr_overflows(4097, 4096));
+
+  KASSERT(!align_up_addr_overflows(UINTPTR_MAX - 4095, 4096));
+  KASSERT(align_up_addr_overflows(UINTPTR_MAX - 4094, 4096));
+  KASSERT(align_up_addr_overflows(UINTPTR_MAX, 4096));
+
+  KASSERT(!align_up_addr_overflows(UINTPTR_MAX, 1));
+  KASSERT(!align_up_addr_overflows(UINTPTR_MAX - 7, 8));
+  KASSERT(align_up_addr_overflows(UINTPTR_MAX - 6, 8));
+}
+
 static void test_align_up_addr() {
   KASSERT(align_up_addr(0, 4096) == 0);
   KASSERT(align_up_addr(0x1000, 4096) == 0x1000);
@@ -55,8 +69,10 @@ static void test_align_up_size() {
 }
 
 void test_align() {
+  test_align_up_addr_overflows();
   test_align_up_addr();
   test_align_down_addr();
+
   test_align_up_size_overflows();
   test_align_up_size();
 }

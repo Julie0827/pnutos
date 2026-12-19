@@ -1,4 +1,6 @@
 #include "memory_info.h"
+#include "array.h"
+#include "banner.h"
 #include "kprintf.h"
 #include "linker.h"
 #include "memory.h"
@@ -6,10 +8,12 @@
 #include "page.h"
 #include "string.h"
 #include "units.h"
+#include "vm.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
-#define MEMORY_LABEL_WIDTH 11
+#define MEMORY_LABEL_WIDTH 17
 #define MEMORY_INDENT 2
 
 struct memory_size {
@@ -55,27 +59,12 @@ static void memory_print_region(const struct memory_region *region, int max_digi
   int indent = region->depth * MEMORY_INDENT;
   int pad = MAX(MEMORY_LABEL_WIDTH - indent - (int)strlen(region->name) - 1, 0);
 
-  kprintf("%*s%s:%*s %p - %p (%*lu %s)\n", indent, "", region->name, pad, "", (void *)region->start,
-          (void *)region->end, max_digits, (unsigned long)region->size.val, region->size.unit);
+  kprintf("%*s%s:%*s %018p - %018p (%*lu %s)\n", indent, "", region->name, pad, "",
+          (void *)region->start, (void *)region->end, max_digits, (unsigned long)region->size.val,
+          region->size.unit);
 }
 
-void memory_print_info() {
-  struct memory_region regions[] = {
-      {"ram", (uintptr_t)memory_get_base(), (uintptr_t)memory_get_end(), {}, 0},
-      {"kernel", (uintptr_t)kernel_start, (uintptr_t)kernel_end, {}, 0},
-      {".text", (uintptr_t)text_start, (uintptr_t)text_end, {}, 1},
-      {".rodata", (uintptr_t)rodata_start, (uintptr_t)rodata_end, {}, 1},
-      {".data", (uintptr_t)data_start, (uintptr_t)data_end, {}, 1},
-      {".bss", (uintptr_t)bss_start, (uintptr_t)bss_end, {}, 1},
-      {"guard", (uintptr_t)guard_start, (uintptr_t)guard_end, {}, 0},
-      {"stack", (uintptr_t)stack_bottom, (uintptr_t)stack_top, {}, 0},
-      {"page alloc", page_get_bitmap_start(), page_get_pool_end(), {}, 0},
-      {"bitmap", page_get_bitmap_start(), page_get_pool_start(), {}, 1},
-      {"pages", page_get_pool_start(), page_get_pool_end(), {}, 1},
-
-  };
-
-  size_t count = sizeof(regions) / sizeof(regions[0]);
+static void memory_print_regions(struct memory_region *regions, size_t count) {
   int max_digits = 0;
 
   for (size_t i = 0; i < count; i++) {
@@ -88,4 +77,53 @@ void memory_print_info() {
   for (size_t i = 0; i < count; i++) {
     memory_print_region(&regions[i], max_digits);
   }
+}
+
+static void memory_print_phys_info() {
+  struct memory_region regions[] = {
+      {"ram", (uintptr_t)memory_get_base(), (uintptr_t)memory_get_end(), {}, 0},
+      {"machine", machine_layout.start, machine_layout.end, {}, 0},
+      {".machine.text", machine_layout.text_start, machine_layout.text_end, {}, 1},
+      {".machine.stack", machine_layout.stack_bottom, machine_layout.stack_top, {}, 1},
+      {"kernel", linker_paddr(kernel_start), linker_paddr(kernel_end), {}, 0},
+      {".text", linker_paddr(text_start), linker_paddr(text_end), {}, 1},
+      {".rodata", linker_paddr(rodata_start), linker_paddr(rodata_end), {}, 1},
+      {".data", linker_paddr(data_start), linker_paddr(data_end), {}, 1},
+      {".bss", linker_paddr(bss_start), linker_paddr(bss_end), {}, 1},
+      {"guard", linker_paddr(guard_start), linker_paddr(guard_end), {}, 0},
+      {"stack", linker_paddr(stack_bottom), linker_paddr(stack_top), {}, 0},
+      {"page allocator", page_get_bitmap_start(), page_get_pool_end(), {}, 0},
+      {"bitmap", page_get_bitmap_start(), page_get_pool_start(), {}, 1},
+      {"page pool", page_get_pool_start(), page_get_pool_end(), {}, 1},
+  };
+
+  memory_print_regions(regions, ARRAY_SIZE(regions));
+}
+
+static void memory_print_virt_info() {
+  uintptr_t bitmap_start = paddr_to_vaddr(page_get_bitmap_start());
+  uintptr_t pool_start = paddr_to_vaddr(page_get_pool_start());
+  uintptr_t pool_end = paddr_to_vaddr(page_get_pool_end());
+
+  struct memory_region regions[] = {
+      {"kernel", (uintptr_t)kernel_start, (uintptr_t)kernel_end, {}, 0},
+      {".text", (uintptr_t)text_start, (uintptr_t)text_end, {}, 1},
+      {".rodata", (uintptr_t)rodata_start, (uintptr_t)rodata_end, {}, 1},
+      {".data", (uintptr_t)data_start, (uintptr_t)data_end, {}, 1},
+      {".bss", (uintptr_t)bss_start, (uintptr_t)bss_end, {}, 1},
+      {"stack", (uintptr_t)stack_bottom, (uintptr_t)stack_top, {}, 0},
+      {"page allocator", bitmap_start, pool_end, {}, 0},
+      {"bitmap", bitmap_start, pool_start, {}, 1},
+      {"page pool", pool_start, pool_end, {}, 1},
+  };
+
+  memory_print_regions(regions, ARRAY_SIZE(regions));
+}
+
+void memory_print_info() {
+  banner_section("Physical Memory");
+  memory_print_phys_info();
+
+  banner_section("Virtual Memory");
+  memory_print_virt_info();
 }

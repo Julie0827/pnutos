@@ -33,24 +33,38 @@ void vkprintf(const char *fmt, va_list args);
 | `%p` | Pointer |
 | `%%` | Literal `%` |
 
-## Field Width and Alignment
+## Field Width, Alignment, and Padding
 
-`kprintf()` supports minimum field widths and left or right alignment.
+`kprintf()` supports minimum field widths, left or right alignment, and zero-padding.
 
 | Syntax | Description |
 |---|---|
 | `%<width><specifier>` | Set minimum width and right-align |
 | `%-<width><specifier>` | Set minimum width and left-align |
-| `%*<specifier>` | Get minimum width from an argument (pos: right-align, neg: left-align)|
+| `%0<width><specifier>` | Set minimum width, right-align, and zero-pad |
+| `%*<specifier>` | Get minimum width from an argument (pos: right-align, neg: left-align) |
 | `%-*<specifier>` | Get minimum width from an argument and left-align |
+| `%0*<specifier>` | Get minimum width from an argument (pos: right-align and zero-pad, neg: left-align) |
+
+| Flag | Description |
+|---|---|
+| `-` | Left-align the output |
+| `0` | Zero-pad integers and pointers |
+
+- Flags may appear in any order.
+- The `0` flag is ignored for left-aligned output, characters, and strings.
 
 ### Examples
 
 ```c
-kprintf("%10s", "hello");    // "     hello"
-kprintf("%-10d", 123);       // "123       "
-kprintf("%*x", 10, 0xabc);   // "       abc"
-kprintf("%-*c", 10, 'A');    // "A         "
+kprintf("%10s", "hello");          // "     hello"
+kprintf("%-10d", 123);             // "123       "
+kprintf("%*x", 10, 0xabcU);        // "       abc"
+kprintf("%-*c", 10, 'A');          // "A         "
+kprintf("%010d", -123);            // "-000000123"
+kprintf("%010x", 0xabcU);          // "0000000abc"
+kprintf("%0*u", 10, 123U);         // "0000000123"
+kprintf("%018p", (void *)0x1234);  // "0x0000000000001234"
 ```
 
 ## Design

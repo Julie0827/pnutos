@@ -1,0 +1,17 @@
+#pragma once
+
+#ifndef __ASSEMBLER__
+#include <stdint.h>
+#define SV39_HALF_SIZE (1ULL << 38)
+#else
+#define SV39_HALF_SIZE (1 << 38)
+#endif
+
+#define USER_SPACE_START 0ULL
+#define USER_SPACE_END (SV39_HALF_SIZE - 1)
+
+#define KERNEL_SPACE_START (~(SV39_HALF_SIZE - 1))
+#define KERNEL_SPACE_END UINT64_MAX
+
+#define KERNEL_VIRT_BASE KERNEL_SPACE_START
+#define MMIO_VIRT_BASE (KERNEL_SPACE_START + SV39_HALF_SIZE / 2)

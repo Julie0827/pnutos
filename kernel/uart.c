@@ -2,7 +2,7 @@
 
 #include <stddef.h>
 
-#define UART_BASE 0x10000000UL
+#define UART_REG(offset) (*(volatile unsigned char *)(uart_base + (offset)))
 
 #define UART_THR 0
 #define UART_RBR 0
@@ -34,15 +34,17 @@
 #define UART_LSR_THRE (1U << 5)
 #define UART_LSR_DR 0x01
 
-#define UART_REG(offset) (*(volatile unsigned char *)(UART_BASE + (offset)))
-
 #define UART_RX_BUFFER_SIZE 128
+
+static uintptr_t uart_base;
 
 static char rx_buffer[UART_RX_BUFFER_SIZE];
 static size_t rx_read;
 static size_t rx_write;
 
-void uart_init() {
+void uart_init(uintptr_t base) {
+  uart_set_base(base);
+
   UART_REG(UART_IER) = 0;
 
   UART_REG(UART_LCR) = UART_LCR_DLAB;
@@ -53,6 +55,10 @@ void uart_init() {
   UART_REG(UART_LCR) = UART_LCR_8N1;
 
   UART_REG(UART_FCR) = UART_FCR_ENABLE | UART_FCR_CLEAR_RX | UART_FCR_CLEAR_TX;
+}
+
+void uart_set_base(uintptr_t base) {
+  uart_base = base;
 }
 
 void uart_enable_rx_interrupt() {
