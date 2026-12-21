@@ -1,4 +1,5 @@
 #include "dtb.h"
+#include "align.h"
 #include "cpu.h"
 #include "string.h"
 
@@ -78,9 +79,7 @@ static uint32_t read_token(const uint8_t **ptr) {
 }
 
 static const uint8_t *align4(const uint8_t *ptr) {
-  uintptr_t addr = (uintptr_t)ptr;
-
-  return (const uint8_t *)((addr + 3) & ~(uintptr_t)3);
+  return (const uint8_t *)align_up_addr((uintptr_t)ptr, 4);
 }
 
 static const uint8_t *handle_begin_node(const uint8_t *ptr, struct dtb_state *state) {
@@ -93,10 +92,7 @@ static const uint8_t *handle_begin_node(const uint8_t *ptr, struct dtb_state *st
                                                    .address_cells = DTB_DEFAULT_ADDRESS_CELLS,
                                                    .size_cells = DTB_DEFAULT_SIZE_CELLS};
 
-  while (*ptr++) {
-  }
-
-  return align4(ptr);
+  return align4(ptr + strlen(name) + 1);
 }
 
 static bool is_memory_node(const struct dtb_node *node) {
@@ -180,12 +176,11 @@ static const uint8_t *handle_prop(const uint8_t *ptr, const uint8_t *strings,
   ptr += 4;
 
   const uint8_t *next = align4(ptr + len);
-  const size_t depth = state->depth;
 
-  if (depth >= DTB_MAX_TRACKED_DEPTH) return next;
+  if (state->depth >= DTB_MAX_TRACKED_DEPTH) return next;
 
   const char *name = (const char *)(strings + nameoff);
-  struct dtb_node *node = &state->nodes[depth];
+  struct dtb_node *node = &state->nodes[state->depth];
 
   if (!strcmp(name, "#address-cells")) node->address_cells = read_be32(ptr);
   else if (!strcmp(name, "#size-cells")) node->size_cells = read_be32(ptr);
