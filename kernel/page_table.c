@@ -145,8 +145,7 @@ bool page_table_map(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, size_t
 
   size_t page_size = level_page_size(level);
 
-  if (vaddr % page_size != 0) return false;
-  if (paddr % page_size != 0) return false;
+  if (vaddr % page_size != 0 || paddr % page_size != 0) return false;
 
   if (!(flags & PTE_R) && flags & PTE_W) return false;
   if (!(flags & PTE_LEAF_MASK)) return false;
@@ -165,12 +164,12 @@ bool page_table_map_range(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, 
                           size_t level, pte_t flags) {
   if (level >= PAGE_TABLE_LEVEL_COUNT) return false;
   if (size == 0) return true;
-  if (size - 1 > UINTPTR_MAX - vaddr) return false;
-  if (size - 1 > UINTPTR_MAX - paddr) return false;
+  if (size - 1 > UINTPTR_MAX - vaddr || size - 1 > UINTPTR_MAX - paddr) return false;
 
   size_t page_size = level_page_size(level);
 
   if (size % page_size != 0) return false;
+  if (vaddr % page_size != 0 || paddr % page_size != 0) return false;
 
   for (size_t i = 0; i < size / page_size; i++) {
     if (!page_table_map(root, vaddr + page_size * i, paddr + page_size * i, level, flags)) {
@@ -178,6 +177,55 @@ bool page_table_map_range(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, 
 
       return false;
     }
+  }
+
+  return true;
+}
+
+static size_t clamp_max_level_to_size(size_t max_level, size_t size) {
+  while (max_level > 0 && size < level_page_size(max_level)) max_level--;
+
+  return max_level;
+}
+
+static size_t select_level(uintptr_t vaddr, uintptr_t paddr, size_t max_level) {
+  for (size_t level = max_level; level > 0; level--) {
+    size_t page_size = level_page_size(level);
+
+    if (vaddr % page_size == 0 && paddr % page_size == 0) return level;
+  }
+
+  return 0;
+}
+
+bool page_table_map_range_auto(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, size_t size,
+                               pte_t flags) {
+  if (size == 0) return true;
+  if (size - 1 > UINTPTR_MAX - vaddr || size - 1 > UINTPTR_MAX - paddr) return false;
+  if (size % PAGE_SIZE != 0) return false;
+  if (vaddr % PAGE_SIZE != 0 || paddr % PAGE_SIZE != 0) return false;
+
+  size_t max_level = PAGE_TABLE_LEVEL_COUNT - 1;
+  size_t remaining = size;
+
+  uintptr_t curr_vaddr = vaddr;
+  uintptr_t curr_paddr = paddr;
+
+  while (remaining > 0) {
+    max_level = clamp_max_level_to_size(max_level, remaining);
+
+    size_t level = select_level(curr_vaddr, curr_paddr, max_level);
+    size_t page_size = level_page_size(level);
+
+    if (!page_table_map(root, curr_vaddr, curr_paddr, level, flags)) {
+      page_table_unmap_range(root, vaddr, size - remaining);
+
+      return false;
+    }
+
+    remaining -= page_size;
+    curr_vaddr += page_size;
+    curr_paddr += page_size;
   }
 
   return true;

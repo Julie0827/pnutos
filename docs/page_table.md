@@ -101,6 +101,8 @@ bool page_table_map(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, size_t
                     pte_t flags);
 bool page_table_map_range(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, size_t size,
                           size_t level, pte_t flags);
+bool page_table_map_range_auto(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, size_t size,
+                               pte_t flags);
 
 bool page_table_unmap(page_table_t *root, uintptr_t vaddr);
 bool page_table_unmap_range(page_table_t *root, uintptr_t vaddr, size_t size);
@@ -115,6 +117,7 @@ void page_table_free(page_table_t *root);
 - `page_table_alloc()` - allocates a zero-initialized page table
 - `page_table_map()` - maps a virtual page to a physical page at the specified level with the specified flags; automatically sets the valid bit
 - `page_table_map_range()` - maps a range of virtual pages to physical pages at the specified level with the specified flags; automatically sets the valid bit for each mapping; either maps the entire range or leaves all mappings unchanged
+- `page_table_map_range_auto()` - maps a range of virtual pages to physical pages, automatically selecting the largest suitable page size for each mapping; automatically sets the valid bit for each mapping; either maps the entire range or leaves all mappings unchanged
 - `page_table_unmap()` - removes a page mapping, automatically determining its level, and frees empty intermediate page tables
 - `page_table_unmap_range()` - removes mappings for a range of pages, automatically determining their levels, and frees empty intermediate page tables; either unmaps the entire range or leaves all mappings unchanged
 - `page_table_translate()` - translates a virtual address to a physical address, automatically determining the mapping level

@@ -27,7 +27,7 @@ uintptr_t vaddr_to_paddr(uintptr_t vaddr) {
 static void vm_identity_map(page_table_t *root, uintptr_t start, uintptr_t end, pte_t flags) {
   if (end < start) panic("Invalid mapping range");
 
-  if (!page_table_map_range(root, start, start, end - start, 0, flags))
+  if (!page_table_map_range_auto(root, start, start, end - start, flags))
     panic("Failed to create identity mapping");
 }
 
@@ -42,7 +42,7 @@ static void vm_higher_half_map_ram(page_table_t *root, uintptr_t start, uintptr_
 
   uintptr_t vaddr = KERNEL_VIRT_BASE + start - kernel_phys_base;
 
-  if (!page_table_map_range(root, vaddr, start, end - start, 0, flags))
+  if (!page_table_map_range_auto(root, vaddr, start, end - start, flags))
     panic("Failed to create higher-half RAM mapping");
 }
 
@@ -57,7 +57,7 @@ static void vm_higher_half_map_mmio(page_table_t *root, uintptr_t start, uintptr
 
   uintptr_t vaddr = MMIO_VIRT_BASE + start;
 
-  if (!page_table_map_range(root, vaddr, start, end - start, 0, VM_KERNEL_RW))
+  if (!page_table_map_range_auto(root, vaddr, start, end - start, VM_KERNEL_RW))
     panic("Failed to create higher-half MMIO mapping");
 }
 

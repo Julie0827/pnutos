@@ -28,6 +28,8 @@ bool page_table_map(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, size_t
                     pte_t flags);
 bool page_table_map_range(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, size_t size,
                           size_t level, pte_t flags);
+bool page_table_map_range_auto(page_table_t *root, uintptr_t vaddr, uintptr_t paddr, size_t size,
+                               pte_t flags);
 
 bool page_table_unmap(page_table_t *root, uintptr_t vaddr);
 bool page_table_unmap_range(page_table_t *root, uintptr_t vaddr, size_t size);
