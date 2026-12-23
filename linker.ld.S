@@ -1,14 +1,14 @@
+#include "memory_layout.h"
+#include "page.h"
+
 OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
-PAGE_SIZE = 0x1000;
 MACHINE_STACK_SIZE = PAGE_SIZE;
 STACK_SIZE = 4 * PAGE_SIZE;
 
-KERNEL_VIRT_BASE = 0xFFFFFFC000000000;
-
 SECTIONS {
-    . = 0x80000000;
+    . = PHYS_BASE;
 
     machine_start = .;
 
@@ -27,20 +27,18 @@ SECTIONS {
 
     machine_end = .;
 
-    kernel_virt_offset = KERNEL_VIRT_BASE - .;
-
-    . = KERNEL_VIRT_BASE;
+    . = . + KERNEL_VIRT_OFFSET;
 
     kernel_start = .;
 
-    .text : AT(ADDR(.text) - kernel_virt_offset) {
+    .text : AT(ADDR(.text) - KERNEL_VIRT_OFFSET) {
         text_start = .;
         *(.text .text.*)
         . = ALIGN(PAGE_SIZE);
         text_end = .;
     }
 
-    .rodata : AT(ADDR(.rodata) - kernel_virt_offset) {
+    .rodata : AT(ADDR(.rodata) - KERNEL_VIRT_OFFSET) {
         rodata_start = .;
         *(.rodata .rodata.*)
         *(.srodata .srodata.*)
@@ -58,7 +56,7 @@ SECTIONS {
         rodata_end = .;
     }
 
-    .data : AT(ADDR(.data) - kernel_virt_offset) {
+    .data : AT(ADDR(.data) - KERNEL_VIRT_OFFSET) {
         data_start = .;
         *(.data .data.*)
         *(.sdata .sdata.*)
@@ -66,7 +64,7 @@ SECTIONS {
         data_end = .;
     }
 
-    .bss : AT(ADDR(.bss) - kernel_virt_offset) {
+    .bss : AT(ADDR(.bss) - KERNEL_VIRT_OFFSET) {
         bss_start = .;
         *(.bss .bss.*)
         *(.sbss .sbss.*)
@@ -81,12 +79,12 @@ SECTIONS {
     . += PAGE_SIZE;
     guard_end = .;
 
-    .stack : AT(ADDR(.stack) - kernel_virt_offset) {
+    .stack : AT(ADDR(.stack) - KERNEL_VIRT_OFFSET) {
         stack_bottom = .;
         . += STACK_SIZE;
         stack_top = .;
     }
 
-    stack_top_phys = stack_top - kernel_virt_offset;
-    supervisor_entry_phys = supervisor_entry - kernel_virt_offset;
+    stack_top_phys = stack_top - KERNEL_VIRT_OFFSET;
+    supervisor_entry_phys = supervisor_entry - KERNEL_VIRT_OFFSET;
 }

@@ -7,7 +7,8 @@ The linker script defines the memory layout and linker symbols for PnutOS.
 - Architecture: RISC-V
 - Entry point: `_start`
 - Physical base address: `0x80000000`
-- Kernel virtual base address: `0xFFFFFFC000000000`
+- Kernel space start address: `0xFFFFFFC000000000`
+- Kernel virtual offset: `0xFFFFFFBF80000000`
 - Page size: 4 KiB
 - Machine-mode stack size: 4 KiB
 - Kernel stack size: 16 KiB
@@ -18,10 +19,10 @@ The linker script defines the memory layout and linker symbols for PnutOS.
 ```text
 Physical Memory             Virtual Memory
 
-+------------------+
-| .machine.text    |
-+------------------+
-| .machine.stack   |
++------------------+        +------------------+
+| .machine.text    |        |                  |
++------------------+        | (unmapped)       |
+| .machine.stack   |        |                  |
 +------------------+        +------------------+
 | .text            |        | .text            |
 +------------------+        +------------------+
@@ -60,6 +61,36 @@ Physical Memory             Virtual Memory
 
 A guard page is reserved between the kernel image and the kernel stack.
 
+## Kernel Virtual Offset
+
+The kernel virtual offset is the difference between the virtual and physical addresses of the kernel.
+
+It is calculated using the physical base address of RAM rather than the physical start address of the kernel image:
+
+```text
+KERNEL_VIRT_OFFSET = KERNEL_SPACE_START - PHYS_BASE
+```
+
+As a result, rather than starting at the very start of kernel space, the kernel image starts at an offset equal to the size of the machine-mode region.
+
+```text
+Physical Memory             Kernel Space
+
+PHYS_BASE                   KERNEL_SPACE_START
++------------------+        +------------------+  --+
+| Machine-mode     |        |                  |    | Machine-mode
+| Region           |        | (unmapped)       |    | Region Size
++------------------+        +------------------+  --+
+|                  |        |                  |
+| Kernel Image     |        | Kernel Image     |
+|                  |        |                  |
++------------------+        +------------------+
+```
+
+This is an intentional design decision to make the kernel virtual offset a multiple of 1 GiB.
+
+Superpage mappings require both virtual and physical addresses to be aligned to the page size. By making the kernel virtual offset a multiple of 1 GiB, a physical address and its corresponding higher-half virtual address have the same alignment for every Sv39 page size (4 KiB, 2 MiB, and 1 GiB).
+
 ## Virtual and Load Memory Addresses
 
 - Virtual Memory Address (VMA) - address where a section is linked to reside
@@ -70,7 +101,7 @@ Each machine-mode section has the same VMA and LMA.
 Each kernel section has a higher-half VMA and a physical LMA. The LMA of each kernel section is calculated using:
 
 ```text
-LMA = VMA - kernel_virt_offset
+LMA = VMA - KERNEL_VIRT_OFFSET
 ```
 
 ## Linker Symbols
@@ -110,12 +141,6 @@ The following symbols represent higher-half virtual addresses.
 | `guard_end` | End of the guard page |
 | `stack_bottom` | Bottom of the kernel stack |
 | `stack_top` | Top of the kernel stack |
-
-### Address Offset
-
-| Symbol | Description |
-| --- | --- |
-| `kernel_virt_offset` | Offset between kernel virtual and physical addresses |
 
 ### Physical Address Symbols
 
@@ -174,8 +199,8 @@ The table is exposed to C code as an object of type `struct machine_layout` decl
 To allow machine-mode code to reference specific kernel locations, the linker script defines additional symbols representing their physical addresses:
 
 ```ld
-stack_top_phys = stack_top - kernel_virt_offset;
-supervisor_entry_phys = supervisor_entry - kernel_virt_offset;
+stack_top_phys = stack_top - KERNEL_VIRT_OFFSET;
+supervisor_entry_phys = supervisor_entry - KERNEL_VIRT_OFFSET;
 ```
 
 These symbols are within the PC-relative addressing range of `.machine.text`.

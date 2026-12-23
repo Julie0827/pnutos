@@ -6,7 +6,8 @@ PnutOS uses Sv39 address translation and runs the kernel in the higher half of t
 
 - Address translation mode: Sv39
 - Virtual address width: 39 bits
-- Kernel virtual base address: `0xFFFFFFC000000000`
+- Kernel space start address: `0xFFFFFFC000000000`
+- Kernel virtual offset: `0xFFFFFFBF80000000`
 - MMIO virtual base address: `0xFFFFFFE000000000`
 
 ## Virtual Address Space Layout
@@ -47,7 +48,7 @@ RAM used by the kernel is mapped into the RAM region of kernel space.
 The virtual address of a physical RAM address is calculated using:
 
 ```text
-VA = Kernel Virtual Base + PA - Kernel Physical Base
+VA = PA + KERNEL_VIRT_OFFSET
 ```
 
 The following table lists the mapped RAM regions and their permissions.
@@ -61,6 +62,8 @@ The following table lists the mapped RAM regions and their permissions.
 | Kernel stack | Read, Write |
 | Page allocator | Read, Write |
 
+The machine-mode region is left unmapped because M-mode accesses memory using physical addresses without address translation.
+
 The guard page immediately below the kernel stack is intentionally left unmapped to detect stack overflows. Accessing the guard page causes a page fault.
 
 ### Higher-half MMIO Mappings
@@ -70,7 +73,7 @@ MMIO regions used by the kernel are mapped into the MMIO region of kernel space.
 The virtual address of a physical MMIO address is calculated using:
 
 ```text
-VA = MMIO Virtual Base + PA
+VA = MMIO_VIRT_BASE + PA
 ```
 
 The following table lists the mapped MMIO regions and their permissions.
@@ -82,6 +85,14 @@ The following table lists the mapped MMIO regions and their permissions.
 | Finisher | Read, Write |
 
 MMIO region boundaries are not necessarily page-aligned. Before mapping, the start address is rounded down and the end address is rounded up to page boundaries.
+
+### Superpage Alignment
+
+Both the kernel virtual offset and the MMIO virtual base address are multiples of 1 GiB.
+
+Therefore, a physical address and its corresponding higher-half virtual address have the same alignment for every Sv39 page size (4 KiB, 2 MiB, and 1 GiB), allowing superpage mappings where alignment and size requirements are met.
+
+The kernel automatically selects the largest suitable page size for each mapping.
 
 ## Higher-half Transition
 
@@ -143,7 +154,7 @@ uint64_t vm_init(const struct dtb_info *info);
 
 [[noreturn]] void vm_enter_higher_half(uint64_t satp);
 
-void vm_set_kernel_virt_offset(uintptr_t offset);
+void vm_enable_kernel_virt_offset();
 void vm_rebase();
 
 void vm_remove_identity_mappings(const struct dtb_info *info);
@@ -153,6 +164,6 @@ void vm_remove_identity_mappings(const struct dtb_info *info);
 - `vaddr_to_paddr()` - converts a virtual RAM address to its corresponding physical address; in Bare mode, returns the input address unchanged
 - `vm_init()` - constructs the kernel page tables with temporary identity mappings and higher-half mappings, and returns the value to be written to `satp`
 - `vm_enter_higher_half()` - assembly routine that enables address translation and transitions execution to the higher half
-- `vm_set_kernel_virt_offset()` - sets the offset between physical RAM addresses and their corresponding higher-half virtual addresses
+- `vm_enable_kernel_virt_offset()` - enables the use of the kernel virtual offset for RAM address conversions
 - `vm_rebase()` - rebases the kernel root page table pointer to its corresponding higher-half virtual address
 - `vm_remove_identity_mappings()` - removes the temporary identity mappings

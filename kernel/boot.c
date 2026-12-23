@@ -3,14 +3,12 @@
 #include "interrupt.h"
 #include "main.h"
 #include "memory.h"
+#include "memory_layout.h"
 #include "page.h"
 #include "plic.h"
 #include "timer.h"
 #include "uart.h"
 #include "vm.h"
-#include "vm_layout.h"
-
-#include <stdint.h>
 
 static struct dtb_info dtb_info;
 
@@ -30,8 +28,8 @@ static struct dtb_info dtb_info;
   vm_enter_higher_half(vm_init(&dtb_info));
 }
 
-[[noreturn]] void kernel_init(uintptr_t kernel_virt_offset) {
-  vm_set_kernel_virt_offset(kernel_virt_offset);
+[[noreturn]] void kernel_init() {
+  vm_enable_kernel_virt_offset();
 
   vm_rebase();
   page_rebase();

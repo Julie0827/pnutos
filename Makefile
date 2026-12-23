@@ -12,9 +12,6 @@ CFLAGS := \
 	-fno-stack-protector \
 	$(foreach dir,$(INCLUDE_DIRS),-I$(dir))
 
-LDSCRIPT := linker.ld
-LDFLAGS := -nostdlib -T $(LDSCRIPT)
-
 MEM ?= 128M
 
 QEMU := qemu-system-riscv64
@@ -31,6 +28,11 @@ QEMUFLAGS += -S -gdb tcp::1234
 endif
 
 BUILD := build
+
+LDSCRIPT_SRC := linker.ld.S
+LDSCRIPT := $(BUILD)/linker.ld
+LDFLAGS := -nostdlib -T $(LDSCRIPT)
+
 KERNEL := $(BUILD)/pnutos.elf
 TEST_KERNEL := $(BUILD)/pnutos-test.elf
 
@@ -44,19 +46,25 @@ OBJS := $(SRCS_S:%.S=$(BUILD)/%.o) $(SRCS_C:%.c=$(BUILD)/%.o)
 TEST_SRCS := $(wildcard test/*.c) $(foreach dir,$(SRC_DIRS),$(wildcard test/$(dir)/*.c))
 TEST_OBJS := $(filter-out $(BUILD)/kernel/main.o,$(OBJS)) $(TEST_SRCS:%.c=$(BUILD)/%.o)
 
+DEPS := $(sort $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)) $(LDSCRIPT).d
+
 .PHONY: all run test clean
 
 all: $(KERNEL)
 
 $(BUILD)/%.o: %.S
 	mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/%.o: %.c
 	mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/test/%.o: CFLAGS += -I. -Itest
+
+$(LDSCRIPT): $(LDSCRIPT_SRC)
+	mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -Ikernel -E -P -MMD -MP -MF $(LDSCRIPT).d -MT $@ $< -o $@
 
 $(KERNEL): $(OBJS) $(LDSCRIPT)
 	$(CC) $(LDFLAGS) $(OBJS) -o $@
@@ -72,3 +80,5 @@ test: $(TEST_KERNEL)
 
 clean:
 	rm -rf $(BUILD)
+
+-include $(DEPS)

@@ -63,7 +63,7 @@ After the kernel enters the higher-half virtual address space, the allocator's i
 ## Software Interface
 
 ```c
-#define PAGE_SIZE 4096
+#define PAGE_SIZE 0x1000
 
 void page_init();
 

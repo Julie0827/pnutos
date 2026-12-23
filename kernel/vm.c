@@ -1,10 +1,10 @@
 #include "vm.h"
 #include "align.h"
 #include "linker.h"
+#include "memory_layout.h"
 #include "page.h"
 #include "page_table.h"
 #include "panic.h"
-#include "vm_layout.h"
 
 #include <stddef.h>
 
@@ -35,12 +35,10 @@ static void vm_higher_half_map_ram(page_table_t *root, uintptr_t start, uintptr_
                                    pte_t flags) {
   if (end < start) panic("Invalid mapping range");
 
-  uintptr_t kernel_phys_base = (uintptr_t)kernel_start;
-
-  if (start < kernel_phys_base || end - kernel_phys_base > MMIO_VIRT_BASE - KERNEL_VIRT_BASE)
+  if (start < (uintptr_t)kernel_start || end > MMIO_VIRT_BASE - KERNEL_VIRT_OFFSET)
     panic("Higher-half RAM mapping out of bounds");
 
-  uintptr_t vaddr = KERNEL_VIRT_BASE + start - kernel_phys_base;
+  uintptr_t vaddr = start + KERNEL_VIRT_OFFSET;
 
   if (!page_table_map_range_auto(root, vaddr, start, end - start, flags))
     panic("Failed to create higher-half RAM mapping");
@@ -93,8 +91,8 @@ uint64_t vm_init(const struct dtb_info *info) {
   return (SATP_MODE_SV39 << SATP_MODE_SHIFT) | paddr_to_ppn((uintptr_t)kernel_root);
 }
 
-void vm_set_kernel_virt_offset(uintptr_t offset) {
-  kernel_virt_offset = offset;
+void vm_enable_kernel_virt_offset() {
+  kernel_virt_offset = KERNEL_VIRT_OFFSET;
 }
 
 void vm_rebase() {

@@ -1,9 +1,11 @@
 #pragma once
 
+#define PAGE_SIZE 0x1000
+
+#ifndef __ASSEMBLER__
+
 #include <stddef.h>
 #include <stdint.h>
-
-#define PAGE_SIZE 4096
 
 void page_init();
 
@@ -17,3 +19,5 @@ uintptr_t page_get_pool_start();
 uintptr_t page_get_pool_end();
 
 size_t page_free_count();
+
+#endif
