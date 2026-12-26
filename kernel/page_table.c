@@ -52,7 +52,7 @@ static uint64_t pte_ppn(pte_t pte) {
 }
 
 static page_table_t *pte_table(pte_t pte) {
-  return (page_table_t *)paddr_to_vaddr(ppn_to_paddr(pte_ppn(pte)));
+  return (page_table_t *)paddr_to_direct_vaddr(ppn_to_paddr(pte_ppn(pte)));
 }
 
 static page_table_t *page_table_create_intermediate(pte_t *pte) {
@@ -60,7 +60,7 @@ static page_table_t *page_table_create_intermediate(pte_t *pte) {
 
   if (!table) return NULL;
 
-  *pte = make_pte(paddr_to_ppn(vaddr_to_paddr((uintptr_t)table)), PTE_V);
+  *pte = make_pte(paddr_to_ppn(direct_vaddr_to_paddr((uintptr_t)table)), PTE_V);
 
   return table;
 }

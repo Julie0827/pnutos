@@ -103,30 +103,30 @@ void page_rebase() {
   while (page) {
     struct free_page *next = page->next;
 
-    if (next) page->next = (struct free_page *)paddr_to_vaddr((uintptr_t)next);
+    if (next) page->next = (struct free_page *)paddr_to_direct_vaddr((uintptr_t)next);
 
     page = next;
   }
 
-  if (free_list) free_list = (struct free_page *)paddr_to_vaddr((uintptr_t)free_list);
+  if (free_list) free_list = (struct free_page *)paddr_to_direct_vaddr((uintptr_t)free_list);
 
-  bitmap_addr = paddr_to_vaddr(bitmap_addr);
-  first_page_addr = paddr_to_vaddr(first_page_addr);
-  last_page_addr = paddr_to_vaddr(last_page_addr);
+  bitmap_addr = paddr_to_direct_vaddr(bitmap_addr);
+  first_page_addr = paddr_to_direct_vaddr(first_page_addr);
+  last_page_addr = paddr_to_direct_vaddr(last_page_addr);
 
   bitmap = (uint8_t *)bitmap_addr;
 }
 
 uintptr_t page_get_bitmap_start() {
-  return vaddr_to_paddr(bitmap_addr);
+  return direct_vaddr_to_paddr(bitmap_addr);
 }
 
 uintptr_t page_get_pool_start() {
-  return vaddr_to_paddr(first_page_addr);
+  return direct_vaddr_to_paddr(first_page_addr);
 }
 
 uintptr_t page_get_pool_end() {
-  return vaddr_to_paddr(last_page_addr + PAGE_SIZE);
+  return direct_vaddr_to_paddr(last_page_addr + PAGE_SIZE);
 }
 
 size_t page_free_count() {

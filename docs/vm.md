@@ -8,6 +8,8 @@ PnutOS uses Sv39 address translation and runs the kernel in the higher half of t
 - Virtual address width: 39 bits
 - Kernel space start address: `0xFFFFFFC000000000`
 - Kernel virtual offset: `0xFFFFFFBF80000000`
+- Heap virtual start address: `0xFFFFFFC800000000`
+- Heap virtual end address: `0xFFFFFFD000000000` (exclusive)
 - MMIO virtual base address: `0xFFFFFFE000000000`
 
 ## Virtual Address Space Layout
@@ -16,16 +18,24 @@ Sv39 provides a 39-bit virtual address space. Bits 63–39 of a virtual address 
 
 PnutOS reserves the lower half for user space and the higher half for kernel space.
 
-Within kernel space, PnutOS reserves the lower 128 GiB for RAM mappings and the upper 128 GiB for MMIO mappings.
+Within kernel space, the lowest 64 GiB is reserved for RAM mappings and the upper 128 GiB for MMIO mappings. The remaining 64 GiB is reserved for future use.
+
+Within the RAM region, the lower 32 GiB is reserved for direct mappings and the upper 32 GiB for the kernel heap.
 
 ```text
-0xFFFFFFFFFFFFFFFF  +------------------------+  --+
-                    |      MMIO Region       |    |
-                    |        128 GiB         |    |
-0xFFFFFFE000000000  +------------------------+    +-- Kernel Space
-                    |       RAM Region       |    |    (256 GiB)
-                    |        128 GiB         |    |
-0xFFFFFFC000000000  +------------------------+  --+
+0xFFFFFFFFFFFFFFFF  +------------------------+       --+
+                    |      MMIO Region       |         |
+                    |        128 GiB         |         |
+0xFFFFFFE000000000  +------------------------+         |
+                    |        Reserved        |         |
+                    |         64 GiB         |         |
+0xFFFFFFD000000000  +------------------------+  --+    +-- Kernel Space
+                    |      Heap Region       |    |    |    (256 GiB)
+                    |         32 GiB         |    |    |
+0xFFFFFFC800000000  +------------------------+    +----+-- RAM Region
+                    |  Direct-mapped Region  |    |    |    (64 GiB)
+                    |         32 GiB         |    |    |
+0xFFFFFFC000000000  +------------------------+  --+  --+
                     |                        |
                     |   Non-canonical Gap    |
                     |                        |
@@ -41,17 +51,17 @@ Within kernel space, PnutOS reserves the lower 128 GiB for RAM mappings and the 
 
 The kernel maps RAM and MMIO into separate regions of the higher-half virtual address space.
 
-### Higher-half RAM Mappings
+### Direct-mapped RAM Mappings
 
-RAM used by the kernel is mapped into the RAM region of kernel space.
+The kernel image, kernel stack, and physical page allocator are mapped into the direct-mapped region of kernel space.
 
-The virtual address of a physical RAM address is calculated using:
+The direct-mapped virtual address of a physical RAM address is calculated using:
 
 ```text
 VA = PA + KERNEL_VIRT_OFFSET
 ```
 
-The following table lists the mapped RAM regions and their permissions.
+The following table lists the direct-mapped RAM regions and their permissions.
 
 | Region | Permissions |
 |---|---|
@@ -66,7 +76,11 @@ The machine-mode region is left unmapped because M-mode accesses memory using ph
 
 The guard page immediately below the kernel stack is intentionally left unmapped to detect stack overflows. Accessing the guard page causes a page fault.
 
-### Higher-half MMIO Mappings
+### Heap Mappings
+
+TODO
+
+### MMIO Mappings
 
 MMIO regions used by the kernel are mapped into the MMIO region of kernel space.
 
@@ -90,9 +104,9 @@ MMIO region boundaries are not necessarily page-aligned. Before mapping, the sta
 
 Both the kernel virtual offset and the MMIO virtual base address are multiples of 1 GiB.
 
-Therefore, a physical address and its corresponding higher-half virtual address have the same alignment for every Sv39 page size (4 KiB, 2 MiB, and 1 GiB), allowing superpage mappings where alignment and size requirements are met.
+Therefore, for direct-mapped RAM and MMIO mappings, a physical address and its corresponding higher-half virtual address have the same alignment for every Sv39 page size (4 KiB, 2 MiB, and 1 GiB), allowing superpage mappings where alignment and size requirements are met.
 
-The kernel automatically selects the largest suitable page size for each mapping.
+The kernel automatically selects the largest suitable page size for each of these mappings.
 
 ## Higher-half Transition
 
@@ -105,6 +119,8 @@ Enabling address translation does not change the addresses stored in registers o
 If only higher-half mappings were present, these addresses would be interpreted as virtual addresses without corresponding mappings, resulting in page faults when accessed.
 
 To allow execution to continue after address translation is enabled, the kernel creates temporary identity mappings, where virtual and physical addresses have the same value, alongside higher-half mappings.
+
+Temporary identity mappings are created only for the regions needed during the higher-half transition.
 
 ```text
 Virtual Address                 Physical Address
@@ -147,8 +163,8 @@ The kernel now runs entirely in the higher-half virtual address space when in S-
 ## Software Interface
 
 ```c
-uintptr_t paddr_to_vaddr(uintptr_t paddr);
-uintptr_t vaddr_to_paddr(uintptr_t vaddr);
+uintptr_t paddr_to_direct_vaddr(uintptr_t paddr);
+uintptr_t direct_vaddr_to_paddr(uintptr_t vaddr);
 
 uint64_t vm_init(const struct dtb_info *info);
 
@@ -158,12 +174,19 @@ void vm_enable_kernel_virt_offset();
 void vm_rebase();
 
 void vm_remove_identity_mappings(const struct dtb_info *info);
+
+bool vm_map_kernel(uintptr_t vaddr, uintptr_t paddr);
+bool vm_unmap_kernel(uintptr_t vaddr);
+bool vm_translate_kernel(uintptr_t vaddr, uintptr_t *paddr);
 ```
 
-- `paddr_to_vaddr()` - converts a physical RAM address to its corresponding virtual address; in Bare mode, returns the input address unchanged
-- `vaddr_to_paddr()` - converts a virtual RAM address to its corresponding physical address; in Bare mode, returns the input address unchanged
+- `paddr_to_direct_vaddr()` - converts a physical RAM address to its corresponding direct-mapped virtual address; in Bare mode, returns the input address unchanged
+- `direct_vaddr_to_paddr()` - converts a direct-mapped virtual address to its corresponding physical RAM address; in Bare mode, returns the input address unchanged
 - `vm_init()` - constructs the kernel page tables with temporary identity mappings and higher-half mappings, and returns the value to be written to `satp`
 - `vm_enter_higher_half()` - assembly routine that enables address translation and transitions execution to the higher half
-- `vm_enable_kernel_virt_offset()` - enables the use of the kernel virtual offset for RAM address conversions
+- `vm_enable_kernel_virt_offset()` - enables the use of the kernel virtual offset for direct-mapped RAM address conversions
 - `vm_rebase()` - rebases the kernel root page table pointer to its corresponding higher-half virtual address
 - `vm_remove_identity_mappings()` - removes the temporary identity mappings
+- `vm_map_kernel()` - maps a kernel virtual page to a physical page with read and write permissions
+- `vm_unmap_kernel()` - removes a kernel page mapping
+- `vm_translate_kernel()` - translates a kernel virtual address to a physical address

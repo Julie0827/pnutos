@@ -5,6 +5,14 @@
 #define PASS_COLOR ANSI_GREEN
 #define MANUAL_COLOR ANSI_YELLOW
 
+void test_run(const char *name, void (*test)()) {
+  kprintf("[RUN ] %s\n", name);
+
+  test();
+
+  test_pass(name);
+}
+
 void test_pass(const char *name) {
   kprintf(PASS_COLOR "[PASS]" ANSI_RESET " %s\n", name);
 }

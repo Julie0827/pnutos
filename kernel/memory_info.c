@@ -4,6 +4,7 @@
 #include "kprintf.h"
 #include "linker.h"
 #include "memory.h"
+#include "memory_layout.h"
 #include "minmax.h"
 #include "page.h"
 #include "string.h"
@@ -101,9 +102,9 @@ static void memory_print_phys_info() {
 }
 
 static void memory_print_virt_info() {
-  uintptr_t bitmap_start = paddr_to_vaddr(page_get_bitmap_start());
-  uintptr_t pool_start = paddr_to_vaddr(page_get_pool_start());
-  uintptr_t pool_end = paddr_to_vaddr(page_get_pool_end());
+  uintptr_t bitmap_start = paddr_to_direct_vaddr(page_get_bitmap_start());
+  uintptr_t pool_start = paddr_to_direct_vaddr(page_get_pool_start());
+  uintptr_t pool_end = paddr_to_direct_vaddr(page_get_pool_end());
 
   struct memory_region regions[] = {
       {"kernel", (uintptr_t)kernel_start, (uintptr_t)kernel_end, {}, 0},
@@ -115,6 +116,7 @@ static void memory_print_virt_info() {
       {"page allocator", bitmap_start, pool_end, {}, 0},
       {"bitmap", bitmap_start, pool_start, {}, 1},
       {"page pool", pool_start, pool_end, {}, 1},
+      {"heap", HEAP_VIRT_START, HEAP_VIRT_END, {}, 0},
   };
 
   memory_print_regions(regions, ARRAY_SIZE(regions));

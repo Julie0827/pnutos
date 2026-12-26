@@ -5,6 +5,7 @@
 #define TEST_EXPECTED ANSI_GREEN "  Expected: " ANSI_RESET
 #define TEST_ACTUAL ANSI_YELLOW "    Actual: " ANSI_RESET
 
+void test_run(const char *name, void (*test)());
 void test_pass(const char *name);
 void test_manual(const char *name);
 void test_blank_line();

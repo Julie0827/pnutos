@@ -12,20 +12,17 @@
   banner_section("Common");
 
 #if TEST_ALL || TEST_ALIGN
-  test_align();
-  test_pass("align");
+  test_run("align", test_align);
 #endif
 
 #if TEST_ALL || TEST_BITMAP
-  test_bitmap();
-  test_pass("bitmap");
+  test_run("bitmap", test_bitmap);
 #endif
 
   banner_section("Libc");
 
 #if TEST_ALL || TEST_STRING
-  test_string();
-  test_pass("string");
+  test_run("string", test_string);
 #endif
 
   banner_section("Kernel");
@@ -36,28 +33,23 @@
 #endif
 
 #if TEST_ALL || TEST_PARSER
-  test_parser();
-  test_pass("parser");
+  test_run("parser", test_parser);
 #endif
 
 #if TEST_ALL || TEST_PAGE
-  test_page();
-  test_pass("page");
+  test_run("page", test_page);
 #endif
 
 #if TEST_ALL || TEST_HEAP
-  test_heap();
-  test_pass("heap");
+  test_run("heap", test_heap);
 #endif
 
 #if TEST_ALL || TEST_TIMER
-  test_timer();
-  test_pass("timer");
+  test_run("timer", test_timer);
 #endif
 
 #if TEST_ALL || TEST_PAGE_TABLE
-  test_page_table();
-  test_pass("page table");
+  test_run("page table", test_page_table);
 #endif
 
   banner_success("All tests passed!");

@@ -15,7 +15,7 @@ static void test_page_alloc() {
   for (size_t i = 0; i < COUNT; i++) {
     pages[i] = page_alloc();
 
-    KASSERT(pages[i] != NULL);
+    KASSERT(pages[i]);
     KASSERT((uintptr_t)pages[i] % PAGE_SIZE == 0);
     KASSERT(page_free_count() == initial_free_count - i - 1);
 
@@ -35,8 +35,8 @@ static void test_page_reuse() {
   void *page1 = page_alloc();
   void *page2 = page_alloc();
 
-  KASSERT(page1 != NULL);
-  KASSERT(page2 != NULL);
+  KASSERT(page1);
+  KASSERT(page2);
   KASSERT(page1 != page2);
 
   page_free(page1);
@@ -52,7 +52,7 @@ static void test_page_reuse() {
 static void test_page_zeroed() {
   uint8_t *page = page_alloc();
 
-  KASSERT(page != NULL);
+  KASSERT(page);
 
   memset(page, 0xAB, PAGE_SIZE);
   page_free(page);

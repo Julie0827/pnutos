@@ -1,6 +1,6 @@
 # Linker Script
 
-The linker script defines the memory layout and linker symbols for PnutOS.
+The linker script defines the kernel's static memory layout and linker symbols.
 
 ## Configuration
 
@@ -63,7 +63,7 @@ A guard page is reserved between the kernel image and the kernel stack.
 
 ## Kernel Virtual Offset
 
-The kernel virtual offset is the difference between the virtual and physical addresses of the kernel.
+The kernel virtual offset is the difference between a physical RAM address and its corresponding direct-mapped virtual address.
 
 It is calculated using the physical base address of RAM rather than the physical start address of the kernel image:
 
@@ -89,7 +89,7 @@ PHYS_BASE                   KERNEL_SPACE_START
 
 This is an intentional design decision to make the kernel virtual offset a multiple of 1 GiB.
 
-Superpage mappings require both virtual and physical addresses to be aligned to the page size. By making the kernel virtual offset a multiple of 1 GiB, a physical address and its corresponding higher-half virtual address have the same alignment for every Sv39 page size (4 KiB, 2 MiB, and 1 GiB).
+Superpage mappings require both virtual and physical addresses to be aligned to the page size. By making the kernel virtual offset a multiple of 1 GiB, a physical address and its corresponding direct-mapped virtual address have the same alignment for every Sv39 page size (4 KiB, 2 MiB, and 1 GiB).
 
 ## Virtual and Load Memory Addresses
 

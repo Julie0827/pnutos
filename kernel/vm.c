@@ -16,11 +16,19 @@
 static uintptr_t kernel_virt_offset; // zero in Bare mode
 static page_table_t *kernel_root;
 
-uintptr_t paddr_to_vaddr(uintptr_t paddr) {
+static inline void tlb_flush_page(uintptr_t vaddr) {
+  __asm__ volatile("sfence.vma %0, zero" : : "r"(vaddr) : "memory");
+}
+
+static inline void tlb_flush_all() {
+  __asm__ volatile("sfence.vma zero, zero" : : : "memory");
+}
+
+uintptr_t paddr_to_direct_vaddr(uintptr_t paddr) {
   return paddr + kernel_virt_offset;
 }
 
-uintptr_t vaddr_to_paddr(uintptr_t vaddr) {
+uintptr_t direct_vaddr_to_paddr(uintptr_t vaddr) {
   return vaddr - kernel_virt_offset;
 }
 
@@ -35,7 +43,7 @@ static void vm_higher_half_map_ram(page_table_t *root, uintptr_t start, uintptr_
                                    pte_t flags) {
   if (end < start) panic("Invalid mapping range");
 
-  if (start < (uintptr_t)kernel_start || end > MMIO_VIRT_BASE - KERNEL_VIRT_OFFSET)
+  if (start < (uintptr_t)kernel_start || end > HEAP_VIRT_START - KERNEL_VIRT_OFFSET)
     panic("Higher-half RAM mapping out of bounds");
 
   uintptr_t vaddr = start + KERNEL_VIRT_OFFSET;
@@ -96,7 +104,7 @@ void vm_enable_kernel_virt_offset() {
 }
 
 void vm_rebase() {
-  kernel_root = (page_table_t *)paddr_to_vaddr((uintptr_t)kernel_root);
+  kernel_root = (page_table_t *)paddr_to_direct_vaddr((uintptr_t)kernel_root);
 }
 
 static void vm_identity_unmap(page_table_t *root, uintptr_t start, uintptr_t end) {
@@ -116,5 +124,25 @@ void vm_remove_identity_mappings(const struct dtb_info *info) {
   vm_identity_unmap(kernel_root, align_down_addr(info->uart.base, PAGE_SIZE),
                     align_up_addr(info->uart.base + info->uart.size, PAGE_SIZE));
 
-  __asm__ volatile("sfence.vma zero, zero" : : : "memory");
+  tlb_flush_all();
+}
+
+bool vm_map_kernel(uintptr_t vaddr, uintptr_t paddr) {
+  if (!page_table_map(kernel_root, vaddr, paddr, 0, VM_KERNEL_RW)) return false;
+
+  tlb_flush_all(); // TODO: Selective TLB flushing
+
+  return true;
+}
+
+bool vm_unmap_kernel(uintptr_t vaddr) {
+  if (!page_table_unmap(kernel_root, vaddr)) return false;
+
+  tlb_flush_all(); // TODO: Selective TLB flushing
+
+  return true;
+}
+
+bool vm_translate_kernel(uintptr_t vaddr, uintptr_t *paddr) {
+  return page_table_translate(kernel_root, vaddr, paddr);
 }
